@@ -1,0 +1,28 @@
+name: contador_itens_app
+description: App 4 — Contador de itens com modelo próprio. App de estudo.
+publish_to: none
+version: 0.1.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  contador_itens_core:
+    path: ../packages/contador_itens_core
+  contador_itens_native:
+    path: ../packages/contador_itens_native
+  material_ui: ^1.11.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # Flavor usado quando "flutter run" e "flutter build" não recebem --flavor.
+  default-flavor: dev
