@@ -17,6 +17,55 @@ import 'package:pigeon/pigeon.dart';
 /// Estado da permissão de câmera.
 enum StatusPermissaoMsg { concedida, negada, negadaPermanentemente }
 
+/// Retângulo em pixels da imagem analisada, já na orientação "em pé".
+class RetanguloMsg {
+  RetanguloMsg({
+    required this.esquerda,
+    required this.topo,
+    required this.direita,
+    required this.base,
+  });
+
+  double esquerda;
+  double topo;
+  double direita;
+  double base;
+}
+
+/// Objeto detectado pelo ML Kit Object Detection.
+class ObjetoDetectadoMsg {
+  ObjetoDetectadoMsg({
+    required this.retangulo,
+    this.idDeRastreio,
+    this.rotulo,
+    this.confianca,
+  });
+
+  RetanguloMsg retangulo;
+
+  /// ID que o ML Kit mantém para o mesmo objeto entre frames (modo stream).
+  int? idDeRastreio;
+
+  /// Categoria genérica do ML Kit (ex.: "Home good"), quando existe.
+  String? rotulo;
+  double? confianca;
+}
+
+/// Resultado da detecção de um frame, com o tamanho da imagem "em pé".
+class FrameDeObjetosMsg {
+  FrameDeObjetosMsg({
+    required this.larguraImagem,
+    required this.alturaImagem,
+    required this.objetos,
+    required this.timestampMs,
+  });
+
+  int larguraImagem;
+  int alturaImagem;
+  List<ObjetoDetectadoMsg> objetos;
+  int timestampMs;
+}
+
 /// Métodos que o Dart chama no Kotlin. Cada fase adiciona métodos aqui.
 @HostApi()
 abstract class PlataformaHostApi {
@@ -24,4 +73,15 @@ abstract class PlataformaHostApi {
 
   @async
   StatusPermissaoMsg solicitarPermissaoCamera();
+
+  /// Para de analisar os frames. O preview continua.
+  void pausarAnalise();
+
+  void retomarAnalise();
+}
+
+/// Resultado da detecção de cada frame analisado, do Kotlin para o Dart.
+@EventChannelApi()
+abstract class PlataformaEventApi {
+  FrameDeObjetosMsg frames();
 }

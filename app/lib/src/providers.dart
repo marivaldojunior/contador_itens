@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:contador_itens_core/contador_itens_core.dart';
 
 import 'ambiente.dart';
+import 'infra/fonte_de_deteccoes_nativa.dart';
 import 'infra/fonte_permissao_camera_nativa.dart';
 
 /// Ambiente do build (flavor). Nos testes, troque com `overrideWithValue`.
@@ -15,4 +16,9 @@ final fontePermissaoCameraProvider = Provider<FontePermissaoCamera>(
 /// Estado atual da permissão de câmera.
 final permissaoCameraProvider = FutureProvider<PermissaoCamera>(
   (ref) => ref.watch(fontePermissaoCameraProvider).status(),
+);
+
+/// Fonte das detecções. Nos testes, use a `FonteDeDeteccoesFake`.
+final fonteDeDeteccoesProvider = Provider<FonteDeDeteccoes>(
+  (ref) => FonteDeDeteccoesNativa(),
 );

@@ -32,6 +32,7 @@ final class Deteccao {
     required this.classe,
     required this.confianca,
     required this.caixa,
+    this.idDeRastreio,
   });
 
   final String classe;
@@ -39,4 +40,9 @@ final class Deteccao {
   /// Entre 0 e 1.
   final double confianca;
   final Caixa caixa;
+
+  /// ID do mesmo objeto entre frames, quando o detector faz rastreio (o ML
+  /// Kit em modo stream faz; o modelo próprio da Fase 4 não faz, e a Fase 4
+  /// implementa o rastreio por IoU no Dart).
+  final int? idDeRastreio;
 }

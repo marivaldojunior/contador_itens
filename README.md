@@ -2,9 +2,9 @@
 
 App 4 do plano de estudos de Flutter com visão computacional e IA. O app conta caixas numa prateleira, garrafas num engradado ou peças numa bandeja, com um detector treinado por você. O experimento central responde a uma pergunta de arquitetura: a inferência deve rodar no Dart ou no Kotlin?
 
-**Fase atual:** Fase 0 — estrutura do monorepo, flavors, CI e a ponte mínima com o Kotlin (consulta da permissão de câmera).
+**Fase atual:** Fase 1 — Linha de base: contagem com o Object Detection do ML Kit (no frame, máximo e itens distintos por ID de rastreio).
 
-**Próximo passo:** Fase 1 — Linha de base: contagem com o detector genérico do ML Kit (Object Detection).
+**Próximo passo:** Fase 2 — Dataset e treino: fotos próprias, anotação e treino de um YOLO pequeno (pasta `ml/`).
 
 Módulos do `scanner-vc-ia-rfid` estudados neste app: `vision-objects`, `vision-labels`.
 
@@ -72,7 +72,7 @@ O release ainda assina com a chave de debug. Configure uma chave de release ante
 ## Roadmap
 
 - [x] **Fase 0 — Estrutura:** monorepo, flavors, CI e ponte mínima com o Kotlin.
-- [ ] **Fase 1 — Linha de base:** contagem com o detector genérico do ML Kit (Object Detection).
+- [x] **Fase 1 — Linha de base:** contagem com o detector genérico do ML Kit (Object Detection).
 - [ ] **Fase 2 — Dataset e treino:** fotos próprias, anotação e treino de um YOLO pequeno (pasta `ml/`).
 - [ ] **Fase 3 — Exportação:** modelo em TFLite com quantização INT8 e comparação com o FP32.
 - [ ] **Fase 4 — Opção A:** inferência no Dart, com `Isolate` e overlay das caixas.

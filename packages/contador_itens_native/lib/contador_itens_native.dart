@@ -1,6 +1,12 @@
-/// Plugin Android do App 4: recursos nativos em Kotlin, com a ponte
+/// Plugin Android do App 4: CameraX + Object Detection do ML Kit, com a ponte
 /// gerada pelo Pigeon.
 library;
 
-export 'src/plataforma_api.g.dart' show StatusPermissaoMsg;
+export 'src/camera_preview_nativa.dart';
+export 'src/plataforma_api.g.dart'
+    show
+        FrameDeObjetosMsg,
+        ObjetoDetectadoMsg,
+        RetanguloMsg,
+        StatusPermissaoMsg;
 export 'src/plataforma_nativa.dart';

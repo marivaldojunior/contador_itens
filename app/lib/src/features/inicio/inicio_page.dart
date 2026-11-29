@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:contador_itens_core/contador_itens_core.dart';
 
 import '../../providers.dart';
+import '../contagem/contagem_page.dart';
 
-/// Tela inicial da Fase 0: mostra o próximo passo e prova que a ponte com o
-/// Kotlin funciona (consulta e pedido da permissão de câmera).
+/// Tela inicial: pede a permissão de câmera e abre a contagem.
 class InicioPage extends ConsumerWidget {
   const InicioPage({super.key});
 
@@ -19,10 +19,11 @@ class InicioPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('App 4 · Fase 0', style: tema.textTheme.titleMedium),
+          Text('App 4 · Fase 1', style: tema.textTheme.titleMedium),
           const SizedBox(height: 8),
           const Text(
-            'Fase 1 — Linha de base: contagem com o detector genérico do ML Kit (Object Detection).',
+            'Linha de base: contagem com o detector genérico do ML Kit. '
+            'Próximo passo: Fase 2 (dataset e treino do modelo próprio).',
           ),
           const SizedBox(height: 16),
           Card(
@@ -46,6 +47,20 @@ class InicioPage extends ConsumerWidget {
                     )
                   : null,
             ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            // A câmera só abre com a permissão concedida: sem permissão, o
+            // CameraX falha ao vincular e o preview fica preto.
+            onPressed: permissao.value == PermissaoCamera.concedida
+                ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ContagemPage(),
+                    ),
+                  )
+                : null,
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: const Text('Abrir contagem'),
           ),
         ],
       ),
