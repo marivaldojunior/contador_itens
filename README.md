@@ -2,7 +2,7 @@
 
 App 4 do plano de estudos de Flutter com visão computacional e IA. O app conta caixas numa prateleira, garrafas num engradado ou peças numa bandeja, com um detector treinado por você. O experimento central responde a uma pergunta de arquitetura: a inferência deve rodar no Dart ou no Kotlin?
 
-**Fase atual:** Fase 1 — Linha de base: contagem com o Object Detection do ML Kit (no frame, máximo e itens distintos por ID de rastreio).
+**Fase atual:** Fase 1 — Linha de base: contagem com o Object Detection do ML Kit (no frame, máximo e itens distintos por ID de rastreio). Extra: contagem cega por código de barras e QR Code, para auditoria.
 
 **Próximo passo:** Fase 2 — Dataset e treino: fotos próprias, anotação e treino de um YOLO pequeno (pasta `ml/`).
 
