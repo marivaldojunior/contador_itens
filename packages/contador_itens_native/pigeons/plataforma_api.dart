@@ -66,6 +66,33 @@ class FrameDeObjetosMsg {
   int timestampMs;
 }
 
+/// Formato do código de barras ou do código 2D lido pela câmera.
+enum FormatoCodigoMsg {
+  ean13,
+  ean8,
+  upcA,
+  upcE,
+  code128,
+  code39,
+  itf,
+  qrCode,
+  dataMatrix,
+  outro,
+}
+
+/// Um código que **apareceu** na câmera (veja `DetectorDeAparicao` no Kotlin).
+class LeituraDeCodigoMsg {
+  LeituraDeCodigoMsg({
+    required this.valor,
+    required this.formato,
+    required this.timestampMs,
+  });
+
+  String valor;
+  FormatoCodigoMsg formato;
+  int timestampMs;
+}
+
 /// Métodos que o Dart chama no Kotlin. Cada fase adiciona métodos aqui.
 @HostApi()
 abstract class PlataformaHostApi {
@@ -80,8 +107,11 @@ abstract class PlataformaHostApi {
   void retomarAnalise();
 }
 
-/// Resultado da detecção de cada frame analisado, do Kotlin para o Dart.
+/// Fluxos do Kotlin para o Dart. Cada modo do preview usa um fluxo.
 @EventChannelApi()
 abstract class PlataformaEventApi {
   FrameDeObjetosMsg frames();
+
+  /// Códigos de barras e QR Codes, no modo "códigos" do preview.
+  LeituraDeCodigoMsg codigos();
 }

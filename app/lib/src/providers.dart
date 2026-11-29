@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:contador_itens_core/contador_itens_core.dart';
 
 import 'ambiente.dart';
+import 'infra/fonte_de_codigos_nativa.dart';
 import 'infra/fonte_de_deteccoes_nativa.dart';
 import 'infra/fonte_permissao_camera_nativa.dart';
 
@@ -21,4 +22,9 @@ final permissaoCameraProvider = FutureProvider<PermissaoCamera>(
 /// Fonte das detecções. Nos testes, use a `FonteDeDeteccoesFake`.
 final fonteDeDeteccoesProvider = Provider<FonteDeDeteccoes>(
   (ref) => FonteDeDeteccoesNativa(),
+);
+
+/// Fonte das leituras de código. Nos testes, use a `FonteDeCodigosFake`.
+final fonteDeCodigosProvider = Provider<FonteDeCodigos>(
+  (ref) => FonteDeCodigosNativa(),
 );

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:contador_itens_core/contador_itens_core.dart';
 
 import '../../providers.dart';
+import '../codigos/contagem_por_codigo_page.dart';
 import '../contagem/contagem_page.dart';
 
 /// Tela inicial: pede a permissão de câmera e abre a contagem.
@@ -61,6 +62,18 @@ class InicioPage extends ConsumerWidget {
                 : null,
             icon: const Icon(Icons.inventory_2_outlined),
             label: const Text('Abrir contagem'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: permissao.value == PermissaoCamera.concedida
+                ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ContagemPorCodigoPage(),
+                    ),
+                  )
+                : null,
+            icon: const Icon(Icons.qr_code_scanner),
+            label: const Text('Contagem por código (auditoria)'),
           ),
         ],
       ),

@@ -1,6 +1,10 @@
 import 'plataforma_api.g.dart' as pigeon;
 import 'plataforma_api.g.dart'
-    show FrameDeObjetosMsg, PlataformaHostApi, StatusPermissaoMsg;
+    show
+        FrameDeObjetosMsg,
+        LeituraDeCodigoMsg,
+        PlataformaHostApi,
+        StatusPermissaoMsg;
 
 /// Fachada sobre o código gerado pelo Pigeon. O app usa esta classe por meio
 /// de adaptadores das interfaces do pacote `_core`.
@@ -18,6 +22,13 @@ class PlataformaNativa {
   /// Resultado da detecção de cada frame. Só recebe dados enquanto o widget
   /// `CameraPreviewNativa` está na tela e a análise não está pausada.
   Stream<FrameDeObjetosMsg> get frames => _frames;
+
+  static final Stream<LeituraDeCodigoMsg> _codigos = pigeon
+      .codigos()
+      .asBroadcastStream();
+
+  /// Aparições de códigos de barras e QR Codes, no modo `codigos` do preview.
+  Stream<LeituraDeCodigoMsg> get codigos => _codigos;
 
   Future<StatusPermissaoMsg> statusPermissaoCamera() =>
       _api.statusPermissaoCamera();

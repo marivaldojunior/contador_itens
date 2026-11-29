@@ -100,6 +100,20 @@ int _deepHash(Object? value) {
 /// Estado da permissão de câmera.
 enum StatusPermissaoMsg { concedida, negada, negadaPermanentemente }
 
+/// Formato do código de barras ou do código 2D lido pela câmera.
+enum FormatoCodigoMsg {
+  ean13,
+  ean8,
+  upcA,
+  upcE,
+  code128,
+  code39,
+  itf,
+  qrCode,
+  dataMatrix,
+  outro,
+}
+
 /// Retângulo em pixels da imagem analisada, já na orientação "em pé".
 class RetanguloMsg {
   RetanguloMsg({
@@ -282,6 +296,61 @@ class FrameDeObjetosMsg {
   }
 }
 
+/// Um código que **apareceu** na câmera (veja `DetectorDeAparicao` no Kotlin).
+class LeituraDeCodigoMsg {
+  LeituraDeCodigoMsg({
+    required this.valor,
+    required this.formato,
+    required this.timestampMs,
+  });
+
+  String valor;
+
+  FormatoCodigoMsg formato;
+
+  int timestampMs;
+
+  List<Object?> _toList() {
+    return <Object?>[valor, formato, timestampMs];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static LeituraDeCodigoMsg decode(Object result) {
+    result as List<Object?>;
+    return LeituraDeCodigoMsg(
+      valor: result[0]! as String,
+      formato: result[1]! as FormatoCodigoMsg,
+      timestampMs: result[2]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! LeituraDeCodigoMsg || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(valor, other.valor) &&
+        _deepEquals(formato, other.formato) &&
+        _deepEquals(timestampMs, other.timestampMs);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'LeituraDeCodigoMsg(valor: $valor, formato: $formato, timestampMs: $timestampMs)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -292,14 +361,20 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is StatusPermissaoMsg) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    } else if (value is RetanguloMsg) {
+    } else if (value is FormatoCodigoMsg) {
       buffer.putUint8(130);
-      writeValue(buffer, value.encode());
-    } else if (value is ObjetoDetectadoMsg) {
+      writeValue(buffer, value.index);
+    } else if (value is RetanguloMsg) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    } else if (value is FrameDeObjetosMsg) {
+    } else if (value is ObjetoDetectadoMsg) {
       buffer.putUint8(132);
+      writeValue(buffer, value.encode());
+    } else if (value is FrameDeObjetosMsg) {
+      buffer.putUint8(133);
+      writeValue(buffer, value.encode());
+    } else if (value is LeituraDeCodigoMsg) {
+      buffer.putUint8(134);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -313,11 +388,16 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : StatusPermissaoMsg.values[value];
       case 130:
-        return RetanguloMsg.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : FormatoCodigoMsg.values[value];
       case 131:
-        return ObjetoDetectadoMsg.decode(readValue(buffer)!);
+        return RetanguloMsg.decode(readValue(buffer)!);
       case 132:
+        return ObjetoDetectadoMsg.decode(readValue(buffer)!);
+      case 133:
         return FrameDeObjetosMsg.decode(readValue(buffer)!);
+      case 134:
+        return LeituraDeCodigoMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -422,7 +502,7 @@ class PlataformaHostApi {
   }
 }
 
-/// Resultado da detecção de cada frame analisado, do Kotlin para o Dart.
+/// Fluxos do Kotlin para o Dart. Cada modo do preview usa um fluxo.
 /// Returns a broadcast [Stream] of events from the `frames` event channel.
 ///
 /// Each call to this method creates a new [EventChannel], so it should
@@ -439,5 +519,26 @@ Stream<FrameDeObjetosMsg> frames({String instanceName = ''}) {
   );
   return framesChannel.receiveBroadcastStream().map((dynamic event) {
     return event as FrameDeObjetosMsg;
+  });
+}
+
+/// Códigos de barras e QR Codes, no modo "códigos" do preview.
+///
+/// Returns a broadcast [Stream] of events from the `codigos` event channel.
+///
+/// Each call to this method creates a new [EventChannel], so it should
+/// not be called multiple times for the same `instanceName`. To deliver
+/// events to multiple listeners, call this method once and listen to the
+/// returned broadcast stream multiple times instead.
+Stream<LeituraDeCodigoMsg> codigos({String instanceName = ''}) {
+  if (instanceName.isNotEmpty) {
+    instanceName = '.$instanceName';
+  }
+  final EventChannel codigosChannel = EventChannel(
+    'dev.flutter.pigeon.contador_itens_native.PlataformaEventApi.codigos$instanceName',
+    pigeonMethodCodec,
+  );
+  return codigosChannel.receiveBroadcastStream().map((dynamic event) {
+    return event as LeituraDeCodigoMsg;
   });
 }

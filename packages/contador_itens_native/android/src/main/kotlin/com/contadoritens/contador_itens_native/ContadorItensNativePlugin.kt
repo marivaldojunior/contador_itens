@@ -17,15 +17,19 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 class ContadorItensNativePlugin : FlutterPlugin, ActivityAware, PlataformaHostApi {
 
     private lateinit var contexto: Context
-    private lateinit var analisador: AnalisadorDeObjetos
+    private lateinit var analisador: AnalisadorComModos
     private lateinit var camera: CameraController
     private val emissor = EmissorDeFrames()
+    private val emissorDeCodigos = EmissorDeCodigos()
     private val permissao = PermissaoCameraHandler()
     private var activityBinding: ActivityPluginBinding? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         contexto = binding.applicationContext
-        analisador = AnalisadorDeObjetos(emissor::emitir)
+        analisador = AnalisadorComModos(
+            objetos = AnalisadorDeObjetos(emissor::emitir),
+            codigos = AnalisadorDeCodigos(emissorDeCodigos::emitir),
+        )
         camera = CameraController(
             contexto,
             analisador,
@@ -34,9 +38,10 @@ class ContadorItensNativePlugin : FlutterPlugin, ActivityAware, PlataformaHostAp
         )
         PlataformaHostApi.setUp(binding.binaryMessenger, this)
         FramesStreamHandler.register(binding.binaryMessenger, emissor)
+        CodigosStreamHandler.register(binding.binaryMessenger, emissorDeCodigos)
         binding.platformViewRegistry.registerViewFactory(
             CameraPreviewFactory.VIEW_TYPE,
-            CameraPreviewFactory(camera),
+            CameraPreviewFactory(camera, analisador),
         )
     }
 
@@ -98,5 +103,23 @@ internal class EmissorDeFrames : FramesStreamHandler() {
 
     fun erro(codigo: String, mensagem: String?) {
         sink?.error(codigo, mensagem, null)
+    }
+}
+
+/** Guarda o sink do EventChannel dos códigos enquanto o Dart escuta. */
+internal class EmissorDeCodigos : CodigosStreamHandler() {
+    private var sink: PigeonEventSink<LeituraDeCodigoMsg>? = null
+
+    override fun onListen(p0: Any?, sink: PigeonEventSink<LeituraDeCodigoMsg>) {
+        this.sink = sink
+    }
+
+    override fun onCancel(p0: Any?) {
+        sink = null
+    }
+
+    /** Os listeners do ML Kit rodam na main thread, a mesma do EventChannel. */
+    fun emitir(leitura: LeituraDeCodigoMsg) {
+        sink?.success(leitura)
     }
 }

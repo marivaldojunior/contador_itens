@@ -50,12 +50,16 @@ internal class CameraController(
      */
     private var geracao = 0
 
-    fun vincular(previewView: PreviewView) {
+    /**
+     * Liga a câmera ao [previewView] e devolve o número deste vínculo. O
+     * preview passa esse número para [desvincular].
+     */
+    fun vincular(previewView: PreviewView): Int {
+        val minhaGeracao = ++geracao
         val owner = lifecycleOwner ?: run {
             aoFalhar("sem-activity", "O plugin não está ligado a uma Activity.")
-            return
+            return minhaGeracao
         }
-        val minhaGeracao = ++geracao
         val futuro = ProcessCameraProvider.getInstance(contexto)
         futuro.addListener({
             if (minhaGeracao != geracao) return@addListener
@@ -74,16 +78,28 @@ internal class CameraController(
                 aoFalhar("camera-indisponivel", e.message)
             }
         }, ContextCompat.getMainExecutor(contexto))
+        return minhaGeracao
     }
 
-    fun desvincular() {
+    /**
+     * Desliga a câmera só se [vinculo] ainda é o vínculo atual.
+     *
+     * Armadilha da navegação: ao abrir uma tela com preview por cima de outra
+     * (ou ao trocar uma pela outra), o preview novo vincula **antes** de o
+     * antigo receber o `dispose`. Sem o número do vínculo, o `dispose` atrasado
+     * do preview antigo desligaria a câmera do preview novo.
+     */
+    fun desvincular(vinculo: Int) {
+        if (vinculo != geracao) return
         geracao++
         cameraProvider?.unbindAll()
         cameraAtual = null
     }
 
     fun liberar() {
-        desvincular()
+        geracao++
+        cameraProvider?.unbindAll()
+        cameraAtual = null
         executorDeAnalise.shutdown()
     }
 

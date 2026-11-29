@@ -2,13 +2,24 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Preview da câmera, desenhado pelo `PreviewView` do CameraX.
+/// O que o preview analisa.
+enum ModoDoPreview {
+  /// Object Detection do ML Kit (contagem por objetos).
+  objetos,
+
+  /// Códigos de barras e QR Codes (contagem por código).
+  codigos,
+}
+
+/// Preview da câmera traseira, desenhado pelo `PreviewView` do CameraX.
 ///
 /// É um PlatformView (`AndroidView`). A câmera liga quando o widget entra na
-/// árvore e desliga quando ele sai. O preview usa PlatformView, como no
-/// App 1.
+/// árvore e desliga quando ele sai. O [modo] vai para o Kotlin pelo
+/// `creationParams` e escolhe o analisador antes de a câmera ligar.
 class CameraPreviewNativa extends StatelessWidget {
-  const CameraPreviewNativa({super.key});
+  const CameraPreviewNativa({super.key, this.modo = ModoDoPreview.objetos});
+
+  final ModoDoPreview modo;
 
   /// Precisa ser igual a `CameraPreviewFactory.VIEW_TYPE` no Kotlin.
   static const viewType = 'contador_itens_native/camera_preview';
@@ -20,9 +31,10 @@ class CameraPreviewNativa extends StatelessWidget {
         child: Text('O preview da câmera só existe no Android.'),
       );
     }
-    return const AndroidView(
+    return AndroidView(
       viewType: viewType,
-      creationParamsCodec: StandardMessageCodec(),
+      creationParams: {'modo': modo.name},
+      creationParamsCodec: const StandardMessageCodec(),
     );
   }
 }

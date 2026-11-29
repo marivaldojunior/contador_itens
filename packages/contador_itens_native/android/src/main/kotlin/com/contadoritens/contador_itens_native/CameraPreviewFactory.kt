@@ -10,10 +10,18 @@ import io.flutter.plugin.platform.PlatformViewFactory
 /** Cria o preview nativo da câmera para o `AndroidView` do Flutter. */
 internal class CameraPreviewFactory(
     private val camera: CameraController,
+    private val analisador: AnalisadorComModos,
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
 
-    override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
-        CameraPreviewPlatformView(context, camera)
+    /**
+     * [args] vem do `creationParams` do `AndroidView`: `{'modo': 'codigos'}`
+     * liga a leitura de códigos; sem modo, o preview detecta objetos.
+     */
+    override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
+        val modo = (args as? Map<*, *>)?.get("modo")
+        analisador.modo = if (modo == "codigos") ModoDeAnalise.CODIGOS else ModoDeAnalise.OBJETOS
+        return CameraPreviewPlatformView(context, camera)
+    }
 
     companion object {
         /** Precisa ser igual ao `viewType` usado no Dart (`CameraPreviewNativa`). */
@@ -40,11 +48,9 @@ internal class CameraPreviewPlatformView(
         scaleType = PreviewView.ScaleType.FILL_CENTER
     }
 
-    init {
-        camera.vincular(previewView)
-    }
+    private val vinculo = camera.vincular(previewView)
 
     override fun getView(): View = previewView
 
-    override fun dispose() = camera.desvincular()
+    override fun dispose() = camera.desvincular(vinculo)
 }

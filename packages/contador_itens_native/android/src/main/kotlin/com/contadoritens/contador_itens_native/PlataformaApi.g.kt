@@ -205,6 +205,26 @@ enum class StatusPermissaoMsg(val raw: Int) {
   }
 }
 
+/** Formato do código de barras ou do código 2D lido pela câmera. */
+enum class FormatoCodigoMsg(val raw: Int) {
+  EAN13(0),
+  EAN8(1),
+  UPC_A(2),
+  UPC_E(3),
+  CODE128(4),
+  CODE39(5),
+  ITF(6),
+  QR_CODE(7),
+  DATA_MATRIX(8),
+  OUTRO(9);
+
+  companion object {
+    fun ofRaw(raw: Int): FormatoCodigoMsg? {
+      return values().firstOrNull { it.raw == raw }
+    }
+  }
+}
+
 /**
  * Retângulo em pixels da imagem analisada, já na orientação "em pé".
  *
@@ -365,6 +385,55 @@ data class FrameDeObjetosMsg (
     return "FrameDeObjetosMsg(larguraImagem=$larguraImagem, alturaImagem=$alturaImagem, objetos=$objetos, timestampMs=$timestampMs)"
   }
 }
+
+/**
+ * Um código que **apareceu** na câmera (veja `DetectorDeAparicao` no Kotlin).
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class LeituraDeCodigoMsg (
+  val valor: String,
+  val formato: FormatoCodigoMsg,
+  val timestampMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): LeituraDeCodigoMsg {
+      val valor = pigeonVar_list[0] as String
+      val formato = pigeonVar_list[1] as FormatoCodigoMsg
+      val timestampMs = pigeonVar_list[2] as Long
+      return LeituraDeCodigoMsg(valor, formato, timestampMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      valor,
+      formato,
+      timestampMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as LeituraDeCodigoMsg
+    return PlataformaApiPigeonUtils.deepEquals(this.valor, other.valor) && PlataformaApiPigeonUtils.deepEquals(this.formato, other.formato) && PlataformaApiPigeonUtils.deepEquals(this.timestampMs, other.timestampMs)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + PlataformaApiPigeonUtils.deepHash(this.valor)
+    result = 31 * result + PlataformaApiPigeonUtils.deepHash(this.formato)
+    result = 31 * result + PlataformaApiPigeonUtils.deepHash(this.timestampMs)
+    return result
+  }
+  override fun toString(): String {
+    return "LeituraDeCodigoMsg(valor=$valor, formato=$formato, timestampMs=$timestampMs)"
+  }
+}
 private open class PlataformaApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -374,18 +443,28 @@ private open class PlataformaApiPigeonCodec : StandardMessageCodec() {
         }
       }
       130.toByte() -> {
-        return (readValue(buffer) as? List<Any?>)?.let {
-          RetanguloMsg.fromList(it)
+        return (readValue(buffer) as Long?)?.let {
+          FormatoCodigoMsg.ofRaw(it.toInt())
         }
       }
       131.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          ObjetoDetectadoMsg.fromList(it)
+          RetanguloMsg.fromList(it)
         }
       }
       132.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
+          ObjetoDetectadoMsg.fromList(it)
+        }
+      }
+      133.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
           FrameDeObjetosMsg.fromList(it)
+        }
+      }
+      134.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          LeituraDeCodigoMsg.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -397,16 +476,24 @@ private open class PlataformaApiPigeonCodec : StandardMessageCodec() {
         stream.write(129)
         writeValue(stream, value.raw.toLong())
       }
-      is RetanguloMsg -> {
+      is FormatoCodigoMsg -> {
         stream.write(130)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is ObjetoDetectadoMsg -> {
+      is RetanguloMsg -> {
         stream.write(131)
         writeValue(stream, value.toList())
       }
-      is FrameDeObjetosMsg -> {
+      is ObjetoDetectadoMsg -> {
         stream.write(132)
+        writeValue(stream, value.toList())
+      }
+      is FrameDeObjetosMsg -> {
+        stream.write(133)
+        writeValue(stream, value.toList())
+      }
+      is LeituraDeCodigoMsg -> {
+        stream.write(134)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -543,7 +630,7 @@ class PigeonEventSink<T>(private val sink: EventChannel.EventSink) {
   }
 }
       
-/** Resultado da detecção de cada frame analisado, do Kotlin para o Dart. */
+/** Fluxos do Kotlin para o Dart. Cada modo do preview usa um fluxo. */
 abstract class FramesStreamHandler : PlataformaApiPigeonEventChannelWrapper<FrameDeObjetosMsg> {
   companion object {
     fun register(messenger: BinaryMessenger, streamHandler: FramesStreamHandler, instanceName: String = "") {
@@ -557,6 +644,23 @@ abstract class FramesStreamHandler : PlataformaApiPigeonEventChannelWrapper<Fram
   }
 // Implement methods from PlataformaApiPigeonEventChannelWrapper
 override fun onListen(p0: Any?, sink: PigeonEventSink<FrameDeObjetosMsg>) {}
+
+override fun onCancel(p0: Any?) {}
+}
+      
+abstract class CodigosStreamHandler : PlataformaApiPigeonEventChannelWrapper<LeituraDeCodigoMsg> {
+  companion object {
+    fun register(messenger: BinaryMessenger, streamHandler: CodigosStreamHandler, instanceName: String = "") {
+      var channelName: String = "dev.flutter.pigeon.contador_itens_native.PlataformaEventApi.codigos"
+      if (instanceName.isNotEmpty()) {
+        channelName += ".$instanceName"
+      }
+      val internalStreamHandler = PlataformaApiPigeonStreamHandler<LeituraDeCodigoMsg>(streamHandler)
+      EventChannel(messenger, channelName, PlataformaApiPigeonMethodCodec).setStreamHandler(internalStreamHandler)
+    }
+  }
+// Implement methods from PlataformaApiPigeonEventChannelWrapper
+override fun onListen(p0: Any?, sink: PigeonEventSink<LeituraDeCodigoMsg>) {}
 
 override fun onCancel(p0: Any?) {}
 }

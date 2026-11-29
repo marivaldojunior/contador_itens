@@ -69,6 +69,20 @@ contador_itens/
 
 O release ainda assina com a chave de debug. Configure uma chave de release antes de publicar.
 
+## Contagem por código (auditoria)
+
+Além da contagem por objetos (ML Kit Object Detection), o app faz uma **contagem cega** por código de barras e QR Code, para simular uma auditoria de estoque.
+
+| Parte | O que faz |
+| --- | --- |
+| `AnalisadorDeCodigos` (Kotlin) | Lê EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF, QR Code e Data Matrix. |
+| `DetectorDeAparicao` (Kotlin) | Envia cada código uma vez por aparição: o item precisa sair da câmera para contar de novo. |
+| `AnalisadorComModos` (Kotlin) | 1 câmera e 1 analisador; o preview escolhe o modo (`objetos` ou `codigos`) pelo `creationParams`. |
+| `ContagemPorCodigo` (`_core`) | Soma 1 por aparição, aceita ajuste +/− e exporta CSV com `;`. |
+
+- **Contagem cega:** a tela não mostra a quantidade esperada, porque ver o número do sistema influencia quem conta.
+- **Vínculo da câmera:** o `CameraController` devolve um número a cada vínculo. O `dispose` atrasado de um preview antigo não desliga a câmera de um preview novo.
+
 ## Roadmap
 
 - [x] **Fase 0 — Estrutura:** monorepo, flavors, CI e ponte mínima com o Kotlin.
