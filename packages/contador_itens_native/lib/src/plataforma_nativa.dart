@@ -3,6 +3,7 @@ import 'plataforma_api.g.dart'
     show
         FrameDeObjetosMsg,
         LeituraDeCodigoMsg,
+        ModoDeEscalaMsg,
         PlataformaHostApi,
         StatusPermissaoMsg;
 
@@ -39,4 +40,9 @@ class PlataformaNativa {
   Future<void> pausarAnalise() => _api.pausarAnalise();
 
   Future<void> retomarAnalise() => _api.retomarAnalise();
+
+  Future<void> usarLenteFrontal(bool frontal) => _api.usarLenteFrontal(frontal);
+
+  Future<void> usarModoDeEscala(ModoDeEscalaMsg modo) =>
+      _api.usarModoDeEscala(modo);
 }

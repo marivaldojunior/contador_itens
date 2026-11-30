@@ -8,6 +8,7 @@ export 'src/plataforma_api.g.dart'
         FormatoCodigoMsg,
         FrameDeObjetosMsg,
         LeituraDeCodigoMsg,
+        ModoDeEscalaMsg,
         ObjetoDetectadoMsg,
         RetanguloMsg,
         StatusPermissaoMsg;

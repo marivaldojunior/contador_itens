@@ -1,7 +1,6 @@
 package com.contadoritens.contador_itens_native
 
 import androidx.camera.core.ExperimentalGetImage
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.objects.ObjectDetection
@@ -19,11 +18,27 @@ import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
  *
  * `STREAM_MODE` mantém o mesmo `trackingId` para o mesmo objeto entre frames
  * seguidos. O Dart usa esse ID para contar itens distintos durante a sessão.
+ * O rastreio compara frames seguidos da imagem em pé. Quando a rotação do
+ * frame muda (o display girou) ou a lente muda, a imagem em pé "pula", e o
+ * ML Kit pode dar IDs novos aos mesmos objetos. Veja o `ContadorDeItens` no
+ * `_core`.
+ *
+ * Coordenadas: este analisador **não** faz conta nenhuma. Ele envia ao Dart
+ * os fatos do frame:
+ * - o tamanho bruto do buffer (`ImageProxy.width/height`, no referencial do
+ *   sensor, que costuma ficar "deitado");
+ * - a `rotationDegrees` do frame;
+ * - a lente e a resolução do Preview (de [InfoDoVinculo]).
+ *
+ * As caixas, porém, já vêm "em pé": o ML Kit recebe a rotação e devolve as
+ * caixas na imagem girada. Passar rotação 0 ao ML Kit para receber caixas
+ * brutas não serve: o detector vê os objetos deitados, e o rastreio e a
+ * classificação pioram.
  */
 @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 internal class AnalisadorDeObjetos(
     private val emitir: (FrameDeObjetosMsg) -> Unit,
-) : ImageAnalysis.Analyzer {
+) : AnalisadorDeCamera {
 
     @Volatile var pausado: Boolean = false
 
@@ -35,26 +50,30 @@ internal class AnalisadorDeObjetos(
             .build(),
     )
 
-    override fun analyze(imageProxy: ImageProxy) {
-        val mediaImage = imageProxy.image
+    override fun analisar(imagem: ImageProxy, info: InfoDoVinculo) {
+        val mediaImage = imagem.image
         if (pausado || mediaImage == null) {
-            imageProxy.close()
+            imagem.close()
             return
         }
-        // O ML Kit devolve as caixas na orientação "em pé": largura e altura
-        // trocam de lugar quando o sensor está deitado (rotação 90 ou 270).
-        val rotacao = imageProxy.imageInfo.rotationDegrees
-        val emPe = rotacao == 90 || rotacao == 270
-        val largura = if (emPe) imageProxy.height else imageProxy.width
-        val altura = if (emPe) imageProxy.width else imageProxy.height
+        // Lidos aqui, na thread de análise: o ImageProxy fecha antes de o
+        // Dart receber o frame.
+        val rotacao = imagem.imageInfo.rotationDegrees
+        val largura = imagem.width
+        val altura = imagem.height
+        val resolucaoPreview = info.resolucaoPreview
 
         detector.process(InputImage.fromMediaImage(mediaImage, rotacao))
             .addOnSuccessListener { objetos ->
                 if (pausado) return@addOnSuccessListener
                 emitir(
                     FrameDeObjetosMsg(
-                        larguraImagem = largura.toLong(),
-                        alturaImagem = altura.toLong(),
+                        larguraBruta = largura.toLong(),
+                        alturaBruta = altura.toLong(),
+                        rotacaoGraus = rotacao.toLong(),
+                        lenteFrontal = info.lenteFrontal,
+                        larguraPreview = resolucaoPreview?.width?.toLong(),
+                        alturaPreview = resolucaoPreview?.height?.toLong(),
                         objetos = objetos.map { objeto ->
                             val caixa = objeto.boundingBox
                             // O rótulo com a maior confiança, quando existe.
@@ -75,7 +94,8 @@ internal class AnalisadorDeObjetos(
                     ),
                 )
             }
-            .addOnCompleteListener { imageProxy.close() }
+            // O ImageProxy só fecha depois da detecção: o InputImage usa o mesmo buffer.
+            .addOnCompleteListener { imagem.close() }
     }
 
     fun fechar() = detector.close()

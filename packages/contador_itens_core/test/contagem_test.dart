@@ -9,9 +9,15 @@ void main() {
     idDeRastreio: id,
   );
 
-  FrameDeDeteccoes frame(List<int?> ids) => FrameDeDeteccoes(
-    larguraImagem: 480,
-    alturaImagem: 640,
+  FrameDeDeteccoes frame(
+    List<int?> ids, {
+    RotacaoDaImagem rotacao = RotacaoDaImagem.graus90,
+    LenteDaCamera lente = LenteDaCamera.traseira,
+  }) => FrameDeDeteccoes(
+    larguraBruta: 640,
+    alturaBruta: 480,
+    rotacao: rotacao,
+    lente: lente,
     deteccoes: [for (final id in ids) objeto(id)],
   );
 
@@ -42,18 +48,63 @@ void main() {
       expect(contador.distintosNaSessao, 0);
       expect(contador.maximoNoFrame, 0);
     });
-  });
 
-  test('o conversor centraliza a imagem cortada (FILL_CENTER)', () {
-    const conversor = ConversorDeCoordenadas(
-      larguraImagem: 480,
-      alturaImagem: 640,
-      larguraTela: 400,
-      alturaTela: 900,
-    );
-    final caixa = conversor.paraTela(const Caixa(240, 320, 240, 320));
+    group('quebrasDeRastreio', () {
+      test('frames na mesma rotação e lente não quebram o rastreio', () {
+        final contador = ContadorDeItens()
+          ..registrar(frame([1]))
+          ..registrar(frame([1, 2]))
+          ..registrar(frame([2]));
 
-    expect(caixa.x1, closeTo(200, 1e-9));
-    expect(caixa.y1, closeTo(450, 1e-9));
+        expect(contador.quebrasDeRastreio, 0);
+        expect(contador.distintosNaSessao, 2);
+      });
+
+      test('o giro do display conta 1 quebra por mudança de rotação', () {
+        // Em pé → paisagem → paisagem invertida (traseira: 90 → 0 → 180).
+        final contador = ContadorDeItens()
+          ..registrar(frame([1]))
+          ..registrar(frame([1], rotacao: RotacaoDaImagem.graus0))
+          ..registrar(frame([1], rotacao: RotacaoDaImagem.graus0))
+          ..registrar(frame([1], rotacao: RotacaoDaImagem.graus180));
+
+        expect(contador.quebrasDeRastreio, 2);
+      });
+
+      test('a troca de lente conta 1 quebra', () {
+        final contador = ContadorDeItens()
+          ..registrar(frame([1]))
+          ..registrar(
+            frame(
+              [2],
+              rotacao: RotacaoDaImagem.graus270,
+              lente: LenteDaCamera.frontal,
+            ),
+          );
+
+        expect(contador.quebrasDeRastreio, 1);
+      });
+
+      test('documenta o limite: o ID novo depois do giro conta de novo', () {
+        // O mesmo objeto físico: o ML Kit deu o ID 1 antes do giro e o ID 9
+        // depois. O contador não sabe que é o mesmo objeto.
+        final contador = ContadorDeItens()
+          ..registrar(frame([1]))
+          ..registrar(frame([9], rotacao: RotacaoDaImagem.graus0));
+
+        expect(contador.distintosNaSessao, 2);
+        expect(contador.quebrasDeRastreio, 1);
+      });
+
+      test('zerar limpa as quebras e a rotação anterior', () {
+        final contador = ContadorDeItens()
+          ..registrar(frame([1]))
+          ..registrar(frame([1], rotacao: RotacaoDaImagem.graus0))
+          ..zerar()
+          ..registrar(frame([2], rotacao: RotacaoDaImagem.graus90));
+
+        expect(contador.quebrasDeRastreio, 0);
+      });
+    });
   });
 }

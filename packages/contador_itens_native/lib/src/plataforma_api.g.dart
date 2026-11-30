@@ -100,6 +100,9 @@ int _deepHash(Object? value) {
 /// Estado da permissão de câmera.
 enum StatusPermissaoMsg { concedida, negada, negadaPermanentemente }
 
+/// `scaleType` do `PreviewView`: `FILL_CENTER` ou `FIT_CENTER`.
+enum ModoDeEscalaMsg { preencherCentro, ajustarCentro }
+
 /// Formato do código de barras ou do código 2D lido pela câmera.
 enum FormatoCodigoMsg {
   ean13,
@@ -114,7 +117,8 @@ enum FormatoCodigoMsg {
   outro,
 }
 
-/// Retângulo em pixels da imagem analisada, já na orientação "em pé".
+/// Retângulo em pixels da imagem analisada, já na orientação "em pé"
+/// (o ML Kit devolve as caixas depois de aplicar a rotação do frame).
 class RetanguloMsg {
   RetanguloMsg({
     required this.esquerda,
@@ -236,25 +240,54 @@ class ObjetoDetectadoMsg {
   }
 }
 
-/// Resultado da detecção de um frame, com o tamanho da imagem "em pé".
+/// Resultado da detecção de um frame, com os fatos crus da câmera. O Dart faz
+/// toda a conta de coordenadas com estes dados.
 class FrameDeObjetosMsg {
   FrameDeObjetosMsg({
-    required this.larguraImagem,
-    required this.alturaImagem,
+    required this.larguraBruta,
+    required this.alturaBruta,
+    required this.rotacaoGraus,
+    required this.lenteFrontal,
+    this.larguraPreview,
+    this.alturaPreview,
     required this.objetos,
     required this.timestampMs,
   });
 
-  int larguraImagem;
+  /// Tamanho do buffer como o sensor entrega (`ImageProxy.width/height`),
+  /// sem rotação.
+  int larguraBruta;
 
-  int alturaImagem;
+  int alturaBruta;
 
+  /// `ImageInfo.rotationDegrees`: 0, 90, 180 ou 270, no sentido horário.
+  int rotacaoGraus;
+
+  /// A lente do vínculo que capturou este frame.
+  bool lenteFrontal;
+
+  /// Resolução do stream do Preview, no referencial do sensor. É nula até o
+  /// CameraX terminar o vínculo.
+  int? larguraPreview;
+
+  int? alturaPreview;
+
+  /// Caixas no referencial da imagem em pé.
   List<ObjetoDetectadoMsg> objetos;
 
   int timestampMs;
 
   List<Object?> _toList() {
-    return <Object?>[larguraImagem, alturaImagem, objetos, timestampMs];
+    return <Object?>[
+      larguraBruta,
+      alturaBruta,
+      rotacaoGraus,
+      lenteFrontal,
+      larguraPreview,
+      alturaPreview,
+      objetos,
+      timestampMs,
+    ];
   }
 
   Object encode() {
@@ -264,10 +297,14 @@ class FrameDeObjetosMsg {
   static FrameDeObjetosMsg decode(Object result) {
     result as List<Object?>;
     return FrameDeObjetosMsg(
-      larguraImagem: result[0]! as int,
-      alturaImagem: result[1]! as int,
-      objetos: (result[2]! as List<Object?>).cast<ObjetoDetectadoMsg>(),
-      timestampMs: result[3]! as int,
+      larguraBruta: result[0]! as int,
+      alturaBruta: result[1]! as int,
+      rotacaoGraus: result[2]! as int,
+      lenteFrontal: result[3]! as bool,
+      larguraPreview: result[4] as int?,
+      alturaPreview: result[5] as int?,
+      objetos: (result[6]! as List<Object?>).cast<ObjetoDetectadoMsg>(),
+      timestampMs: result[7]! as int,
     );
   }
 
@@ -280,8 +317,12 @@ class FrameDeObjetosMsg {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(larguraImagem, other.larguraImagem) &&
-        _deepEquals(alturaImagem, other.alturaImagem) &&
+    return _deepEquals(larguraBruta, other.larguraBruta) &&
+        _deepEquals(alturaBruta, other.alturaBruta) &&
+        _deepEquals(rotacaoGraus, other.rotacaoGraus) &&
+        _deepEquals(lenteFrontal, other.lenteFrontal) &&
+        _deepEquals(larguraPreview, other.larguraPreview) &&
+        _deepEquals(alturaPreview, other.alturaPreview) &&
         _deepEquals(objetos, other.objetos) &&
         _deepEquals(timestampMs, other.timestampMs);
   }
@@ -292,11 +333,14 @@ class FrameDeObjetosMsg {
 
   @override
   String toString() {
-    return 'FrameDeObjetosMsg(larguraImagem: $larguraImagem, alturaImagem: $alturaImagem, objetos: $objetos, timestampMs: $timestampMs)';
+    return 'FrameDeObjetosMsg(larguraBruta: $larguraBruta, alturaBruta: $alturaBruta, rotacaoGraus: $rotacaoGraus, lenteFrontal: $lenteFrontal, larguraPreview: $larguraPreview, alturaPreview: $alturaPreview, objetos: $objetos, timestampMs: $timestampMs)';
   }
 }
 
 /// Um código que **apareceu** na câmera (veja `DetectorDeAparicao` no Kotlin).
+///
+/// Sem coordenadas, rotação ou lente: o modo de códigos não desenha caixas.
+/// Por isso a Fase 2 do App 2 não muda esta mensagem.
 class LeituraDeCodigoMsg {
   LeituraDeCodigoMsg({
     required this.valor,
@@ -361,20 +405,23 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is StatusPermissaoMsg) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    } else if (value is FormatoCodigoMsg) {
+    } else if (value is ModoDeEscalaMsg) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    } else if (value is RetanguloMsg) {
+    } else if (value is FormatoCodigoMsg) {
       buffer.putUint8(131);
-      writeValue(buffer, value.encode());
-    } else if (value is ObjetoDetectadoMsg) {
+      writeValue(buffer, value.index);
+    } else if (value is RetanguloMsg) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    } else if (value is FrameDeObjetosMsg) {
+    } else if (value is ObjetoDetectadoMsg) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is LeituraDeCodigoMsg) {
+    } else if (value is FrameDeObjetosMsg) {
       buffer.putUint8(134);
+      writeValue(buffer, value.encode());
+    } else if (value is LeituraDeCodigoMsg) {
+      buffer.putUint8(135);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -389,14 +436,17 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : StatusPermissaoMsg.values[value];
       case 130:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FormatoCodigoMsg.values[value];
+        return value == null ? null : ModoDeEscalaMsg.values[value];
       case 131:
-        return RetanguloMsg.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : FormatoCodigoMsg.values[value];
       case 132:
-        return ObjetoDetectadoMsg.decode(readValue(buffer)!);
+        return RetanguloMsg.decode(readValue(buffer)!);
       case 133:
-        return FrameDeObjetosMsg.decode(readValue(buffer)!);
+        return ObjetoDetectadoMsg.decode(readValue(buffer)!);
       case 134:
+        return FrameDeObjetosMsg.decode(readValue(buffer)!);
+      case 135:
         return LeituraDeCodigoMsg.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -492,6 +542,50 @@ class PlataformaHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Escolhe a lente. Com o preview na tela, o Kotlin abre a câmera de novo.
+  /// O Kotlin guarda a lente entre as telas: a tela de códigos pede a
+  /// traseira ao abrir.
+  Future<void> usarLenteFrontal(bool frontal) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.contador_itens_native.PlataformaHostApi.usarLenteFrontal$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[frontal],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Muda o `scaleType` do preview atual e dos próximos.
+  Future<void> usarModoDeEscala(ModoDeEscalaMsg modo) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.contador_itens_native.PlataformaHostApi.usarModoDeEscala$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[modo],
+    );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     _extractReplyValueOrThrow(

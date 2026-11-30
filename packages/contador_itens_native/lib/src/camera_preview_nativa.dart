@@ -11,11 +11,15 @@ enum ModoDoPreview {
   codigos,
 }
 
-/// Preview da câmera traseira, desenhado pelo `PreviewView` do CameraX.
+/// Preview da câmera, desenhado pelo `PreviewView` do CameraX.
 ///
 /// É um PlatformView (`AndroidView`). A câmera liga quando o widget entra na
 /// árvore e desliga quando ele sai. O [modo] vai para o Kotlin pelo
 /// `creationParams` e escolhe o analisador antes de a câmera ligar.
+///
+/// A lente e o modo de escala **não** vão pelo `creationParams`: eles mudam
+/// com o preview na tela, então vão pelo Pigeon (`usarLenteFrontal` e
+/// `usarModoDeEscala`). A traseira é o padrão.
 class CameraPreviewNativa extends StatelessWidget {
   const CameraPreviewNativa({super.key, this.modo = ModoDoPreview.objetos});
 

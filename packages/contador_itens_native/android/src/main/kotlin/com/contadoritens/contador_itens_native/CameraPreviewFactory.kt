@@ -7,20 +7,44 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 
-/** Cria o preview nativo da câmera para o `AndroidView` do Flutter. */
+/**
+ * Cria o preview nativo da câmera para o `AndroidView` do Flutter.
+ *
+ * A fábrica guarda o [scaleType] atual. O Dart pode mudar o modo antes de o
+ * preview existir (o Pigeon e o PlatformView usam canais diferentes), então o
+ * preview novo lê o valor guardado aqui.
+ */
 internal class CameraPreviewFactory(
     private val camera: CameraController,
     private val analisador: AnalisadorComModos,
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
 
+    private var vistaAtual: CameraPreviewPlatformView? = null
+
+    /**
+     * `FILL_CENTER` ou `FIT_CENTER`. O `ConversorDeCoordenadas` do Dart
+     * precisa usar o mesmo modo: o Dart manda os 2 juntos.
+     */
+    var scaleType: PreviewView.ScaleType = PreviewView.ScaleType.FILL_CENTER
+        set(valor) {
+            field = valor
+            // O PreviewView recalcula a matriz do preview ao mudar o scaleType.
+            vistaAtual?.previewView?.scaleType = valor
+        }
+
     /**
      * [args] vem do `creationParams` do `AndroidView`: `{'modo': 'codigos'}`
      * liga a leitura de códigos; sem modo, o preview detecta objetos.
+     *
+     * O modo muda antes de [CameraPreviewPlatformView] vincular a câmera.
+     * Assim o primeiro frame do preview novo já vai para o analisador certo.
      */
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
         val modo = (args as? Map<*, *>)?.get("modo")
         analisador.modo = if (modo == "codigos") ModoDeAnalise.CODIGOS else ModoDeAnalise.OBJETOS
-        return CameraPreviewPlatformView(context, camera)
+        return CameraPreviewPlatformView(context, camera, scaleType) { vista ->
+            if (vistaAtual === vista) vistaAtual = null
+        }.also { vistaAtual = it }
     }
 
     companion object {
@@ -32,25 +56,34 @@ internal class CameraPreviewFactory(
 /**
  * A câmera liga quando o widget entra na árvore e desliga no `dispose`.
  *
- * `FILL_CENTER` preenche a tela e corta as bordas que sobram. O
- * `ConversorDeCoordenadas` do Dart usa exatamente a mesma regra: se você mudar
- * o `scaleType` aqui, mude a conta lá também.
+ * O `dispose` devolve o número do vínculo: veja `CameraController.desvincular`.
  */
 internal class CameraPreviewPlatformView(
     context: Context,
     private val camera: CameraController,
+    scaleType: PreviewView.ScaleType,
+    private val aoDescartar: (CameraPreviewPlatformView) -> Unit,
 ) : PlatformView {
 
-    private val previewView = PreviewView(context).apply {
-        // COMPATIBLE usa TextureView: funciona nos 2 modos de composição do
-        // AndroidView (o modo TLHC não desenha SurfaceView).
+    val previewView = PreviewView(context).apply {
+        // PERFORMANCE × COMPATIBLE:
+        // - PERFORMANCE usa SurfaceView: gasta menos bateria, mas o buffer
+        //   não aceita uma matriz livre. A orientação depende de o
+        //   targetRotation do Preview ser igual à rotação do display.
+        // - COMPATIBLE usa TextureView: aceita qualquer matriz (rotação,
+        //   escala e espelho) e funciona nos 2 modos de composição do
+        //   AndroidView. O modo TLHC do Flutter não desenha SurfaceView.
+        // Fonte: PreviewView.ImplementationMode na referência do CameraX.
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        scaleType = PreviewView.ScaleType.FILL_CENTER
+        this.scaleType = scaleType
     }
 
     private val vinculo = camera.vincular(previewView)
 
     override fun getView(): View = previewView
 
-    override fun dispose() = camera.desvincular(vinculo)
+    override fun dispose() {
+        camera.desvincular(vinculo)
+        aoDescartar(this)
+    }
 }

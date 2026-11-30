@@ -69,7 +69,7 @@ class ContagemPorCodigoNotifier extends Notifier<EstadoContagemPorCodigo> {
 ///
 /// O preview fica em cima, menor que nas outras telas: aqui a lista é a parte
 /// principal, e o código só precisa caber no quadro.
-class ContagemPorCodigoPage extends ConsumerWidget {
+class ContagemPorCodigoPage extends ConsumerStatefulWidget {
   /// [preview] existe para os testes: o `AndroidView` real não roda no
   /// ambiente de teste do Flutter.
   const ContagemPorCodigoPage({
@@ -80,7 +80,34 @@ class ContagemPorCodigoPage extends ConsumerWidget {
   final Widget preview;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ContagemPorCodigoPage> createState() =>
+      _ContagemPorCodigoPageState();
+}
+
+class _ContagemPorCodigoPageState extends ConsumerState<ContagemPorCodigoPage> {
+  /// Por que a tela pede a lente e o modo ao abrir: o Kotlin guarda a escolha
+  /// da tela de objetos entre as telas. Sem este pedido, uma troca para a
+  /// frontal na tela de objetos abriria esta tela na frontal.
+  ///
+  /// - A traseira tem foco automático. A frontal costuma ter foco fixo para
+  ///   o rosto, a 50 cm, e não lê um código de barras perto da lente.
+  /// - `FILL_CENTER` usa o quadro baixo do preview inteiro. Este modo não
+  ///   desenha caixas, então o crop não esconde nada que a tela precise.
+  ///
+  /// A tela de objetos manda a escolha dela de novo ao abrir (veja
+  /// `ConfiguracaoDaCameraNotifier.sincronizar`), então ela não perde a
+  /// lente que o usuário escolheu.
+  @override
+  void initState() {
+    super.initState();
+    final controle = ref.read(controleDaCameraProvider);
+    controle.usarLente(LenteDaCamera.traseira);
+    controle.usarModoDeEscala(ModoDeEscala.preencherCentro);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = widget.preview;
     final estado = ref.watch(contagemPorCodigoProvider);
     final notifier = ref.read(contagemPorCodigoProvider.notifier);
     final tema = Theme.of(context);

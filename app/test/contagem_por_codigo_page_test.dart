@@ -6,18 +6,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('conta por código, ajusta e zera', (tester) async {
-    final fonte = FonteDeCodigosFake();
-    addTearDown(fonte.fechar);
+  late FonteDeCodigosFake fonte;
+  late ControleDaCameraFake controle;
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [fonteDeCodigosProvider.overrideWithValue(fonte)],
-        child: const MaterialApp(
-          home: ContagemPorCodigoPage(preview: ColoredBox(color: Colors.black)),
-        ),
+  setUp(() {
+    fonte = FonteDeCodigosFake();
+    controle = ControleDaCameraFake();
+  });
+
+  tearDown(() => fonte.fechar());
+
+  Future<void> abrir(WidgetTester tester) => tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        fonteDeCodigosProvider.overrideWithValue(fonte),
+        controleDaCameraProvider.overrideWithValue(controle),
+      ],
+      child: const MaterialApp(
+        home: ContagemPorCodigoPage(preview: ColoredBox(color: Colors.black)),
       ),
-    );
+    ),
+  );
+
+  testWidgets('ao abrir, pede a câmera traseira e o FILL_CENTER', (
+    tester,
+  ) async {
+    await abrir(tester);
+    await tester.pump();
+
+    expect(controle.lentes, [LenteDaCamera.traseira]);
+    expect(controle.modos, [ModoDeEscala.preencherCentro]);
+  });
+
+  testWidgets('conta por código, ajusta e zera', (tester) async {
+    await abrir(tester);
     expect(find.text('0 unidades · 0 códigos'), findsOneWidget);
 
     const leite = LeituraDeCodigo(codigo: '7891000100103', formato: 'ean13');

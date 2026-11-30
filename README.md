@@ -2,7 +2,7 @@
 
 App 4 do plano de estudos de Flutter com visão computacional e IA. O app conta caixas numa prateleira, garrafas num engradado ou peças numa bandeja, com um detector treinado por você. O experimento central responde a uma pergunta de arquitetura: a inferência deve rodar no Dart ou no Kotlin?
 
-**Fase atual:** Fase 1 — Linha de base: contagem com o Object Detection do ML Kit (no frame, máximo e itens distintos por ID de rastreio). Extra: contagem cega por código de barras e QR Code, para auditoria.
+**Fase atual:** Fase 1 — Linha de base: contagem com o Object Detection do ML Kit (no frame, máximo e itens distintos por ID de rastreio). Extra: contagem cega por código de barras e QR Code, para auditoria, e caixas alinhadas em todas as rotações (base de câmera do App 2).
 
 **Próximo passo:** Fase 2 — Dataset e treino: fotos próprias, anotação e treino de um YOLO pequeno (pasta `ml/`).
 
@@ -82,6 +82,16 @@ Além da contagem por objetos (ML Kit Object Detection), o app faz uma **contage
 
 - **Contagem cega:** a tela não mostra a quantidade esperada, porque ver o número do sistema influencia quem conta.
 - **Vínculo da câmera:** o `CameraController` devolve um número a cada vínculo. O `dispose` atrasado de um preview antigo não desliga a câmera de um preview novo.
+
+## Coordenadas em todas as rotações
+
+O app usa a mesma base de câmera da Fase 2 do [tradutor_visual](https://github.com/marivaldojunior/tradutor_visual) (ADR 0002 deste repositório).
+
+- O `targetRotation` do Preview e da ImageAnalysis segue o display, com um `DisplayListener`.
+- O Kotlin envia o tamanho bruto da imagem, a `rotationDegrees` e a lente. O `ConversorDeCoordenadas` do `_core` faz a conta para as rotações 0/90/180/270, com espelho e FILL ou FIT.
+- A tela de objetos tem a troca de lente e o modo FILL/FIT. A tela de códigos sempre usa a câmera traseira.
+- No flavor dev, um modo de depuração desenha a grade e os cantos da imagem.
+- Limite: depois de um giro ou de uma troca de lente, o ML Kit pode dar IDs novos aos mesmos objetos, e os "distintos" podem contar esses objetos 2 vezes. O painel de depuração mostra as quebras de rastreio.
 
 ## Roadmap
 

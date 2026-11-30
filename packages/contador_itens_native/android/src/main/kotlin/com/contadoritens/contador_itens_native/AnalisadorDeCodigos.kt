@@ -2,7 +2,6 @@ package com.contadoritens.contador_itens_native
 
 import android.os.SystemClock
 import androidx.camera.core.ExperimentalGetImage
-import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -18,11 +17,18 @@ import com.google.mlkit.vision.common.InputImage
  * patrimônio), ITF (caixas de embarque, o ITF-14) e os 2D QR Code e Data
  * Matrix. Restringir os formatos deixa o ML Kit mais rápido e reduz leituras
  * erradas de formatos que o fluxo não usa.
+ *
+ * Por que a Fase 2 do App 2 não mudou a mensagem deste modo: a
+ * [LeituraDeCodigoMsg] não tem coordenadas. Este modo não desenha caixas, então
+ * a rotação, a lente e o tamanho bruto do frame não servem para nada no Dart.
+ * O ML Kit recebe a `rotationDegrees` só para ler o código em pé, como antes.
+ * Se uma fase futura desenhar o contorno do código, ela copia os campos crus
+ * do [FrameDeObjetosMsg] (veja o `docs/adr/0002`).
  */
 @androidx.annotation.OptIn(markerClass = [ExperimentalGetImage::class])
 internal class AnalisadorDeCodigos(
     private val emitir: (LeituraDeCodigoMsg) -> Unit,
-) : ImageAnalysis.Analyzer {
+) : AnalisadorDeCamera {
 
     @Volatile var pausado: Boolean = false
 
@@ -43,13 +49,14 @@ internal class AnalisadorDeCodigos(
     )
     private val aparicoes = DetectorDeAparicao(ausenciaMinimaMs = 1_000)
 
-    override fun analyze(imageProxy: ImageProxy) {
-        val mediaImage = imageProxy.image
+    /** O [info] fica sem uso: veja o comentário da classe. */
+    override fun analisar(imagem: ImageProxy, info: InfoDoVinculo) {
+        val mediaImage = imagem.image
         if (pausado || mediaImage == null) {
-            imageProxy.close()
+            imagem.close()
             return
         }
-        leitor.process(InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees))
+        leitor.process(InputImage.fromMediaImage(mediaImage, imagem.imageInfo.rotationDegrees))
             .addOnSuccessListener { codigos ->
                 if (pausado) return@addOnSuccessListener
                 val agora = SystemClock.elapsedRealtime()
@@ -66,7 +73,8 @@ internal class AnalisadorDeCodigos(
                     }
                 }
             }
-            .addOnCompleteListener { imageProxy.close() }
+            // O ImageProxy só fecha depois da leitura: o InputImage usa o mesmo buffer.
+            .addOnCompleteListener { imagem.close() }
     }
 
     fun fechar() = leitor.close()

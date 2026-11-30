@@ -1,20 +1,49 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import '../camera/controle_da_camera.dart';
+import '../coordenadas/rotacao_da_imagem.dart';
 import 'deteccao.dart';
 
-/// Resultado da detecção de um frame.
+/// Resultado da detecção de um frame, com os fatos crus da câmera.
+///
+/// O frame carrega a própria rotação e a própria lente. Elas mudam durante o
+/// uso (o aparelho gira, o usuário troca a lente), e o ML Kit termina cada
+/// frame com atraso. Um estado global descreveria o frame errado nesses
+/// momentos.
 final class FrameDeDeteccoes {
   const FrameDeDeteccoes({
-    required this.larguraImagem,
-    required this.alturaImagem,
+    required this.larguraBruta,
+    required this.alturaBruta,
     required this.deteccoes,
+    this.rotacao = RotacaoDaImagem.graus0,
+    this.lente = LenteDaCamera.traseira,
+    this.larguraPreview,
+    this.alturaPreview,
   });
 
-  /// Tamanho da imagem analisada, na orientação "em pé".
-  final double larguraImagem;
-  final double alturaImagem;
+  /// Tamanho do buffer como o sensor entrega, sem rotação.
+  final double larguraBruta;
+  final double alturaBruta;
+
+  /// Rotação que deixa o buffer em pé (`ImageInfo.rotationDegrees`).
+  final RotacaoDaImagem rotacao;
+
+  final LenteDaCamera lente;
+
+  /// Resolução do stream do Preview no referencial do sensor, quando o
+  /// Kotlin já a conhece. Só serve para conferir que o preview e a análise
+  /// têm a mesma proporção.
+  final double? larguraPreview;
+  final double? alturaPreview;
+
+  /// Detecções com as caixas no referencial da imagem em pé.
   final List<Deteccao> deteccoes;
+
+  /// Largura da imagem depois da rotação. É o referencial das caixas.
+  double get larguraEmPe => rotacao.trocaLados ? alturaBruta : larguraBruta;
+
+  double get alturaEmPe => rotacao.trocaLados ? larguraBruta : alturaBruta;
 }
 
 /// Fonte dos frames analisados (câmera nativa ou fake de teste).
@@ -44,10 +73,23 @@ final class FonteDeDeteccoesFake implements FonteDeDeteccoes {
 /// Armadilha conhecida (e estudo da Fase 4): o ML Kit cria um ID novo quando
 /// o objeto sai da imagem e volta. Nesse caso, o mesmo item conta 2 vezes.
 /// Um rastreio por IoU com memória curta resolve parte do problema.
+///
+/// Limite da troca de rotação e de lente (veja [quebrasDeRastreio]): o
+/// rastreio do ML Kit compara frames seguidos da imagem em pé. Quando o
+/// display gira, a `rotationDegrees` muda e a imagem em pé "pula" 90° ou
+/// 180° de um frame para o outro. Na troca de lente, a cena inteira muda.
+/// Nos 2 casos, o ML Kit pode dar IDs novos aos mesmos objetos, e os
+/// distintos contam esses objetos de novo. Este contador **não** corrige
+/// isso. Uma correção possível (Fase 4): no 1º frame depois da troca de
+/// rotação, comparar as caixas no referencial do buffer bruto (que não pula)
+/// com as do último frame, por IoU, e manter o ID antigo. Na troca de lente
+/// não há correção: a outra lente vê outra cena.
 final class ContadorDeItens {
   final _idsVistos = <int>{};
   var _noFrame = 0;
   var _maximoNoFrame = 0;
+  var _quebrasDeRastreio = 0;
+  (RotacaoDaImagem, LenteDaCamera)? _ultimoReferencial;
 
   int get noFrame => _noFrame;
 
@@ -57,7 +99,17 @@ final class ContadorDeItens {
   /// estimativa de uma cena parada.
   int get maximoNoFrame => _maximoNoFrame;
 
+  /// Quantas vezes a rotação ou a lente mudou entre 2 frames seguidos desde
+  /// o último [zerar]. Em cada mudança, os [distintosNaSessao] podem contar
+  /// os mesmos objetos 2 vezes. Com 0, a contagem não tem esse erro.
+  int get quebrasDeRastreio => _quebrasDeRastreio;
+
   void registrar(FrameDeDeteccoes frame) {
+    final referencial = (frame.rotacao, frame.lente);
+    final anterior = _ultimoReferencial;
+    if (anterior != null && anterior != referencial) _quebrasDeRastreio++;
+    _ultimoReferencial = referencial;
+
     _noFrame = frame.deteccoes.length;
     _maximoNoFrame = math.max(_maximoNoFrame, _noFrame);
     for (final deteccao in frame.deteccoes) {
@@ -70,36 +122,9 @@ final class ContadorDeItens {
     _idsVistos.clear();
     _noFrame = 0;
     _maximoNoFrame = 0;
-  }
-}
-
-/// Converte caixas da imagem analisada para a tela, no modo `FILL_CENTER` do
-/// `PreviewView`. É a mesma conta do App 2 (tradutor_visual), onde a
-/// explicação completa e os testes de referência estão.
-final class ConversorDeCoordenadas {
-  const ConversorDeCoordenadas({
-    required this.larguraImagem,
-    required this.alturaImagem,
-    required this.larguraTela,
-    required this.alturaTela,
-  });
-
-  final double larguraImagem;
-  final double alturaImagem;
-  final double larguraTela;
-  final double alturaTela;
-
-  double get escala =>
-      math.max(larguraTela / larguraImagem, alturaTela / alturaImagem);
-
-  Caixa paraTela(Caixa naImagem) {
-    final dx = (larguraTela - larguraImagem * escala) / 2;
-    final dy = (alturaTela - alturaImagem * escala) / 2;
-    return Caixa(
-      naImagem.x1 * escala + dx,
-      naImagem.y1 * escala + dy,
-      naImagem.x2 * escala + dx,
-      naImagem.y2 * escala + dy,
-    );
+    _quebrasDeRastreio = 0;
+    // A sessão nova começa sem IDs, então a mudança de rotação ou de lente
+    // antes do zerar não afeta os distintos novos.
+    _ultimoReferencial = null;
   }
 }

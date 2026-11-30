@@ -1,16 +1,6 @@
 import 'dart:math' as math;
 
-/// Caixa delimitadora, com os cantos superior esquerdo e inferior direito.
-final class Caixa {
-  const Caixa(this.x1, this.y1, this.x2, this.y2);
-
-  final double x1;
-  final double y1;
-  final double x2;
-  final double y2;
-
-  double get area => math.max(0, x2 - x1) * math.max(0, y2 - y1);
-}
+import '../coordenadas/geometria.dart';
 
 /// Intersection over Union: 1 = caixas iguais, 0 = sem sobreposição.
 ///
@@ -39,6 +29,9 @@ final class Deteccao {
 
   /// Entre 0 e 1.
   final double confianca;
+
+  /// Posição na imagem analisada "em pé" (não na tela). O ML Kit devolve as
+  /// caixas já giradas pela `rotationDegrees` do frame.
   final Caixa caixa;
 
   /// ID do mesmo objeto entre frames, quando o detector faz rastreio (o ML
